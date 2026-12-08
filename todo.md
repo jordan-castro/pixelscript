@@ -82,21 +82,24 @@ already have their own benchmarks in the own repos. Please look at their documen
 - ~~WASM support~~ + ~~Wasm web page similar to pocketpy live playground.~~ (at pixelscript.epochtech.us/playground)
 - ~~Write documentation at (pixelscript.epochtech.us)~~
 
-## v0.7 Cross language, Binary (pxs), Wren backend
+## v0.7 Cross language, Wren backend, External libraries
 - ~~Cross language support. Calling JS from Python, Lua from JS, Python from JS, etc.~~
-- Add a pxs binary for:
-    - Compiling PXS programs.
-    - Using pixelscript as a full runtime.
 - Add Wren support
+- ~~Remove repl support and binary.~~ (If I plan to do this it will be it's own seperate project.)
+- Add enums
+- Add static methods, variables
+- external libraries
+    - These are optional libraries that need to included one by one. The libraries can be written in C/C++ or Rust.
+        - raylib (goingUp)
+        - SDL3 (?)
 
 ## v0.8 API, Backends
 - ~~Add `pxs_addmod2(module:pxs_Module, runtimes:pxs_List[pxs_Int])` which would take a module and a runtime so that you add a specific module to specific runtimes.~~
 - Add C python api support.
 - Add Node JS api support.
 - Add C python backend.
-- Add Add V8 backend.
+- Add V8 backend.
 
 ## Maybes
-- Enums?
 - Removing Strings for internal use. I.e. object ids in Python. Try using i32 instead.
 - Never return a null pointer? Only use pxs_Var(null)

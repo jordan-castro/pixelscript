@@ -1294,6 +1294,21 @@ bool pxs_isbyte(pxs_VarT var);
 void pxs_addmod2(pxs_ModuleT module, enum pxs_Runtime language);
 
 /**
+ * Add a enum.
+ * 
+ * ```c
+ * pxs_VarT my_enum = pxs_newmap();
+ * pxs_map_addpair(my_enum, pxs_newstring("option_one"), pxs_newint(1));
+ * pxs_map_addpair(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
+ * pxs_addenum(module, my_enum);
+ * ```
+ * 
+ * This uses a `pxs_Map` as the enum key => value pair holder. Only difference: keys must be strings for.
+ */
+void pxs_addenum(pxs_ModuleT module,
+                 pxs_VarT _enum);
+
+/**
  * Encode a `pxs_Var` into a JSON string. Will return a `pxs_Var` of type string.
  * Transfers ownership of args.
  * Basically calls the runtime.pxs_json.encode() function.

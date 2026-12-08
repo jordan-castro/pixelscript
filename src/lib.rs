@@ -2521,6 +2521,31 @@ pub extern "C" fn pxs_addmod2(module: pxs_ModuleT, language: pxs_Runtime) {
     });
 }
 
+/// Add a enum.
+/// 
+/// ```c
+/// pxs_VarT my_enum = pxs_newmap();
+/// pxs_map_addpair(my_enum, pxs_newstring("option_one"), pxs_newint(1));
+/// pxs_map_addpair(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
+/// pxs_addenum(module, my_enum);
+/// ```
+/// 
+/// This uses a `pxs_Map` as the enum key => value pair holder. Only difference: keys must be strings for.
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_addenum(module: pxs_ModuleT, _enum: pxs_VarT) {
+    pxs_debug!("pxs_addenum");
+    assert_initiated!();
+    if module.is_null() || _enum.is_null() {
+        return;
+    }
+
+    // borrow enum
+    let benum = unsafe { pxs_Var::from_borrow(_enum) };
+    let bmodule = unsafe { pxs_Module::from_borrow(module) };
+
+    // bmodule.add_enum(benum);
+}
+
 // ====================================== Core functions Start =======================================
 
 /// Encode a `pxs_Var` into a JSON string. Will return a `pxs_Var` of type string.

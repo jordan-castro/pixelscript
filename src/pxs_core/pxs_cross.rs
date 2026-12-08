@@ -52,7 +52,7 @@
 use etffi::{cstring::CStringSafe, own_string, ptr_magic::PtrMagic};
 
 use crate::{
-    get_self, pxs_add_submod, pxs_addfunc, pxs_arena_putstr, pxs_arenaput, pxs_arg, pxs_argc, pxs_call, pxs_core::PxsCoreType, pxs_evalnamed, pxs_exec, pxs_freearena, pxs_freevar, pxs_getstring, pxs_isexception, pxs_isfunction, pxs_isint, pxs_islist, pxs_isobject, pxs_isstring, pxs_new_shallowcopy, pxs_newarena, pxs_newexception, pxs_newhost, pxs_newint, pxs_newmod, pxs_newnull, pxs_newstring, pxs_newtype, pxs_object_addfunc, pxs_object_addprop, pxs_object_callrt, pxs_objectget, pxs_objectset, pxs_var_fromname, pxs_varcall, shared::{module::pxs_ModuleT, pxs_Opaque, pxs_Runtime, var::pxs_VarT},
+    get_self, pxs_add_submod, pxs_addfunc, pxs_addvar, pxs_arena_putstr, pxs_arenaput, pxs_arg, pxs_argc, pxs_call, pxs_core::PxsCoreType, pxs_evalnamed, pxs_exec, pxs_freearena, pxs_freevar, pxs_getstring, pxs_isexception, pxs_isfunction, pxs_isint, pxs_islist, pxs_isobject, pxs_isstring, pxs_new_shallowcopy, pxs_newarena, pxs_newexception, pxs_newhost, pxs_newint, pxs_newmod, pxs_newnull, pxs_newstring, pxs_newtype, pxs_object_addfunc, pxs_object_addprop, pxs_object_callrt, pxs_objectget, pxs_objectset, pxs_var_fromname, pxs_varcall, shared::{module::pxs_ModuleT, pxs_Opaque, pxs_Runtime, var::pxs_VarT},
 };
 
 /// Parse the return value of a _call or _get
@@ -428,6 +428,10 @@ pub(super) fn init(pxs: pxs_ModuleT) {
     let cross = pxs_newmod(c"cross".as_ptr());
 
     pxs_addfunc(cross, c"access".as_ptr(), access);
+
+    pxs_addvar(cross, c"LUA".as_ptr(), pxs_newint(pxs_Runtime::pxs_Lua as i64));
+    pxs_addvar(cross, c"PYTHON".as_ptr(), pxs_newint(pxs_Runtime::pxs_Python as i64));
+    pxs_addvar(cross, c"JS".as_ptr(), pxs_newint(pxs_Runtime::pxs_JavaScript as i64));
 
     pxs_add_submod(pxs, cross);
 }

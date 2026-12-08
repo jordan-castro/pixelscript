@@ -46,7 +46,8 @@ include-core = [
     "pxs_shell",
     "pxs_http",
     "pxs_zip",
-    "pxs_cross"
+    "pxs_cross",
+    "pxs_build"
 ]
 pxs_json = []
 pxs_mem = []
@@ -64,6 +65,7 @@ pxs_shell = []
 pxs_http = []
 pxs_zip = []
 pxs_cross = []
+pxs_build = []
 
 [profile.release]
 opt-level = "z"

@@ -45,7 +45,7 @@ mod pxs_cross;
 #[macro_export]
 macro_rules! get_self {
     ($args:expr, $_type:expr) => {{
-        let thisp = crate::pxs_gettype(crate::pxs_getrt($args), crate::pxs_arg($args, 0), $_type);
+        let thisp = crate::pxs_gettype(crate::pxs_getrt($args), crate::pxs_arg($args, 0), $_type as i32);
         if thisp.is_null() {
             return crate::pxs_newexception(c"Expected self".as_ptr());
         }
@@ -65,7 +65,9 @@ pub(self) enum PxsCoreType {
     ShellOutput = 5,
     ClientResponse = 6,
     Client = 7,
-    RuntimeObject = 8
+    RuntimeObject = 8,
+    Flag = 9,
+    ArgParser = 10
 }
 
 #[repr(u16)]
