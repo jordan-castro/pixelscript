@@ -74,6 +74,10 @@ typedef enum pxs_VarType {
    * Holds 1 byte of memory (u8).
    */
   pxs_Byte,
+  /**
+   * Lua (Table), Python (class(Enum)), JS (const Object.Freeze)
+   */
+  pxs_Enum,
 } pxs_VarType;
 
 /**
@@ -221,6 +225,7 @@ typedef struct pxs_PixelObject pxs_PixelObject;
  * - Factory (a function that is run on the fly and its result is treated as a variable.)
  * - Exception
  * - byte (u8)
+ * - enum
  *
  * When working with objects you must use the C-api:
  * ```c
@@ -1285,6 +1290,17 @@ bool pxs_ismap(pxs_VarT var);
 bool pxs_isbyte(pxs_VarT var);
 
 /**
+ * Check if variable is `pxs_Enum`.
+ *
+ * ```c
+ * bool is = pxs_isenum(pxs_arg(args, 0));
+ * ```
+ *
+ * var:BORROW
+ */
+bool pxs_isenum(pxs_VarT var);
+
+/**
  * Add a module to a specific(s) language(s).
  *
  * module:BORROW
@@ -1294,19 +1310,33 @@ bool pxs_isbyte(pxs_VarT var);
 void pxs_addmod2(pxs_ModuleT module, enum pxs_Runtime language);
 
 /**
- * Add a enum.
+ * Crate a new enum.
+ * 
+ * In js and lua, enums don't exist. In that case a pseudo-enum will be used.
  * 
  * ```c
- * pxs_VarT my_enum = pxs_newmap();
- * pxs_map_addpair(my_enum, pxs_newstring("option_one"), pxs_newint(1));
- * pxs_map_addpair(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
- * pxs_addenum(module, my_enum);
+ * pxs_VarT my_enum = pxs_newenum(pxs_newstring("MyEnum"));
+ * pxs_enumadd(my_enum, pxs_newstring("option_one"), pxs_newint(1));
+ * pxs_enumadd(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
+ * pxs_addvar(module, my_enum);
  * ```
  * 
- * This uses a `pxs_Map` as the enum key => value pair holder. Only difference: keys must be strings for.
+ * name:TRANSFER
+ * return:OWNED
  */
-void pxs_addenum(pxs_ModuleT module,
-                 pxs_VarT _enum);
+pxs_VarT pxs_newenum(pxs_VarT name);
+
+/**
+ * Add a key => value pair to a Enum.
+ * 
+ * Key must be a string.
+ * And value must be either a string or a integer.
+ * 
+ * enm:BORROW
+ * key:TRANSFER
+ * value:TRANSFER
+ */
+void pxs_enumadd(pxs_VarT enm, pxs_VarT key, pxs_VarT value);
 
 /**
  * Encode a `pxs_Var` into a JSON string. Will return a `pxs_Var` of type string.

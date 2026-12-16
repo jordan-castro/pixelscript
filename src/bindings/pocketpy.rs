@@ -137,6 +137,9 @@ pub type import_file_func = unsafe extern "C" fn(
     data_size: *mut core::ffi::c_int,
 ) -> *mut core::ffi::c_char;
 
+/// A generic destructor function.
+pub type py_Dtor = unsafe extern "C" fn(*mut core::ffi::c_void);
+
 /// A struct contains the callbacks of the VM.
 #[repr(C)]
 pub struct py_Callbacks {
@@ -316,7 +319,12 @@ unsafe extern "C" {
     pub fn py_dict_getitem_by_int(s: py_Ref, key: py_i64) -> core::ffi::c_int;
     /// -1: error, 0: not found, 1: found (and deleted)
     pub fn py_dict_delitem_by_int(s: py_Ref, key: py_i64) -> core::ffi::c_int;
-
+    /// Create a new type.
+    /// @param name name of the type.
+    /// @param base base type.
+    /// @param module module where the type is defined. Use `NULL` for built-in types.
+    /// @param dtor destructor function. Use `NULL` if not needed.
+    pub fn py_newtype(name: *const core::ffi::c_char, base: py_Type, module: py_GlobalRef, dtor: Option<py_Dtor>) -> py_Type;
 }
 
 // == FUNCTIONS END ==

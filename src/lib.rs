@@ -2499,6 +2499,21 @@ pub extern "C" fn pxs_isbyte(var: pxs_VarT) -> bool {
     pxs_varis(var, pxs_VarType::pxs_Byte)
 }
 
+/// Check if variable is `pxs_Enum`.
+///
+/// ```c
+/// bool is = pxs_isenum(pxs_arg(args, 0));
+/// ```
+///
+/// var:BORROW
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_isenum(var: pxs_VarT) -> bool {
+    pxs_debug!("pxs_isenum");
+    assert_initiated!();
+
+    pxs_varis(var, pxs_VarType::pxs_Enum)
+}
+
 /// Add a module to a specific(s) language(s).
 ///
 /// module:BORROW
@@ -2521,29 +2536,67 @@ pub extern "C" fn pxs_addmod2(module: pxs_ModuleT, language: pxs_Runtime) {
     });
 }
 
-/// Add a enum.
+/// Crate a new enum.
+/// 
+/// In js and lua, enums don't exist. In that case a pseudo-enum will be used.
 /// 
 /// ```c
-/// pxs_VarT my_enum = pxs_newmap();
-/// pxs_map_addpair(my_enum, pxs_newstring("option_one"), pxs_newint(1));
-/// pxs_map_addpair(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
-/// pxs_addenum(module, my_enum);
+/// pxs_VarT my_enum = pxs_newenum(pxs_newstring("MyEnum"));
+/// pxs_enumadd(my_enum, pxs_newstring("option_one"), pxs_newint(1));
+/// pxs_enumadd(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
+/// pxs_addvar(module, my_enum);
 /// ```
 /// 
-/// This uses a `pxs_Map` as the enum key => value pair holder. Only difference: keys must be strings for.
+/// name:TRANSFER
+/// return:OWNED
 #[unsafe(no_mangle)]
-pub extern "C" fn pxs_addenum(module: pxs_ModuleT, _enum: pxs_VarT) {
-    pxs_debug!("pxs_addenum");
+pub extern "C" fn pxs_newenum(name: pxs_VarT) -> pxs_VarT {
+    pxs_debug!("pxs_newenum");
     assert_initiated!();
-    if module.is_null() || _enum.is_null() {
+
+    if name.is_null() || !pxs_isstring(name) {
+        return core::ptr::null_mut();
+    }
+
+    let name_var = pxs_Var::from_raw(name);
+    let rname = name_var.get_string().unwrap();
+
+    pxs_Var::new_enum(rname).into_raw()
+}
+
+/// Add a key => value pair to a Enum.
+/// 
+/// Key must be a string.
+/// And value must be either a string or a integer.
+/// 
+/// enm:BORROW
+/// key:TRANSFER
+/// value:TRANSFER
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_enumadd(enm: pxs_VarT, key: pxs_VarT, value: pxs_VarT) {
+    pxs_debug!("pxs_enumadd");
+    assert_initiated!();
+
+    if enm.is_null() || key.is_null() || value.is_null() {
+        pxs_debug!("enm, key, or value are null");
         return;
     }
 
-    // borrow enum
-    let benum = unsafe { pxs_Var::from_borrow(_enum) };
-    let bmodule = unsafe { pxs_Module::from_borrow(module) };
+    let benum_var = borrow_var!(enm);
+    let benum = benum_var.get_enum();
+    if benum.is_none() {
+        pxs_debug!("enm must be of type pxs_Enum");
+        return;
+    }
+    let key = pxs_Var::from_raw(key);
+    let value = pxs_Var::from_raw(value);
 
-    // bmodule.add_enum(benum);
+    if !key.is_string() {
+        pxs_debug!("Key must be string.");
+        return;
+    }
+
+    benum.unwrap().get_map().add_item(key, value);
 }
 
 // ====================================== Core functions Start =======================================
