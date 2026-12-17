@@ -465,6 +465,11 @@ pub extern "C" fn pxs_newobject(
 
 /// Add a callback to a object
 fn add_callback_to_object(object: &mut pxs_PixelObject, name: &str, callback: pxs_Func, flags: u8) {
+    if object.is_enum {
+        pxs_debug!("Enums can not have callbacks");
+        return;
+    }
+
     // Add to function lookup
     let full_name = format!("_{}{}", object.type_name, name);
     let idx = lookup_add_function(full_name.as_str(), callback);
@@ -567,6 +572,12 @@ pub extern "C" fn pxs_object_asenum(ptr: pxs_PixelObjectT) {
     }
 
     let object = unsafe { pxs_PixelObject::from_borrow(ptr) };
+
+    if object.callbacks.len() > 0 {
+        pxs_debug!("Enums can not have callbacks");
+        return;
+    }
+
     object.set_is_enum();
 }
 
