@@ -12,7 +12,7 @@ use std::{
 
 use etffi::ptr_magic::ThreadSafePointer;
 
-use crate::{shared::{PtrMagic, module::ModuleCallback, var::{default_deleter, pxs_DeleterFn}}};
+use crate::shared::{PtrMagic, module::{ModuleCallback, ModuleVariable}, var::{default_deleter, pxs_DeleterFn, pxs_Var}};
 
 /// Flags for `ObjectCallback`.
 /// 
@@ -21,10 +21,12 @@ use crate::{shared::{PtrMagic, module::ModuleCallback, var::{default_deleter, px
 /// When `UsesId`, the callback should use `_pxs_ptr`.
 /// When `UsesRef`, the callback should use the language reference.
 /// When `IsProp`, the callback should be used as a getter/setter.
+/// When `IsStatic`, the callback should be used as a Static method. Which means it wont have `self`.
 pub enum ObjectFlags {
     UsesId = 1 << 0,
     UsesRef = 1 << 1,
-    IsProp = 1 << 2
+    IsProp = 1 << 2,
+    IsStatic = 1 << 3
 }
 
 impl BitOr for ObjectFlags {
@@ -49,6 +51,8 @@ impl BitAnd for ObjectFlags {
 /// Otherwise it will pass the actual language reference.
 /// 
 /// When `is_prop` is true, the method will act as a property. 
+/// 
+/// When `is_static` is true, the method will act as a static method and will not receive `self`.
 #[derive(Clone)]
 pub struct ObjectCallback {
     /// The internal callback structure (same as module.)
@@ -143,7 +147,13 @@ pub struct pxs_PixelObject {
     /// Refernce Counting. This is internal reference counting PXS side.
     pub ref_count: Mutex<u16>,
     /// Optional type. < 0 == None.
-    pub t: i32
+    pub t: i32,
+    /// Is enum
+    pub is_enum: bool,
+    /// Static variables assigned to the object.
+    /// 
+    /// When `is_enum` is true, these variables are treated as enum values.
+    pub static_variables: Vec<ModuleVariable>
 }
 
 impl pxs_PixelObject {
@@ -157,7 +167,9 @@ impl pxs_PixelObject {
             pxs_free_method: Mutex::new(default_deleter),
             // TODO: Do I need to set this to 0?
             ref_count: Mutex::new(1),
-            t: -1
+            t: -1,
+            is_enum: false,
+            static_variables: vec![]
         }
     }
 
@@ -171,7 +183,9 @@ impl pxs_PixelObject {
             pxs_free_method: Mutex::new(default_deleter),
             // TODO: Do I need to set this to 0?
             ref_count: Mutex::new(1),
-            t
+            t,
+            is_enum: false,
+            static_variables: vec![]
         }
     }
 
@@ -225,6 +239,16 @@ impl pxs_PixelObject {
     pub fn current_ref_count(&self) -> u16 {
         let guard = self.ref_count.lock().unwrap();
         return *guard;
+    }
+
+    /// Set this object to be a enum.
+    pub fn set_is_enum(&mut self) {
+        self.is_enum = true;
+    }
+
+    /// Add a static variable
+    pub fn add_static_variable(&mut self, name: String, variable: pxs_Var) {
+        self.static_variables.push(ModuleVariable { name, var: variable });
     }
 }
 

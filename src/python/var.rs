@@ -11,7 +11,7 @@ use std::{
     sync::Arc,
 };
 
-use etffi::{borrow_string, create_raw_string, cstring::CStringSafe, free_raw_string, ptr_magic::PtrMagic};
+use etffi::{borrow_string, create_raw_string, free_raw_string, ptr_magic::PtrMagic};
 
 use crate::{
     pxs_debug, python::{
@@ -315,51 +315,6 @@ pub(super) fn var_to_pocketpyref(out: pocketpy::py_Ref, var: &pxs_Var, module_na
             pxs_VarType::pxs_Byte => {
                 pocketpy::py_newint(out, var.get_byte().unwrap() as i64);
             }
-            pxs_VarType::pxs_Enum => {
-                // Get module
-                if module_name.is_none() {
-                    pocketpy::py_newnone(out);
-                    return;
-                }
-                let mut cstring = CStringSafe::new();
-                let module = pocketpy::py_getmodule(cstring.new_string(module_name.unwrap()));
-                if module.is_null() {
-                    pocketpy::py_newnone(out);
-                    return;
-                }
-
-                // Get enum
-                let enm = var.get_enum().unwrap();
-
-                let mut script = format!("from enum import Enum\nclass {}(Enum):\n", enm.get_name());
-
-                let map = enm.get_map();
-                if map.len() == 0 {
-                    script.push_str("\tpass");
-                } else {
-                    for key in map.keys() {
-                        let val = map.get_item(key).unwrap();
-                        let key_str = key.get_string().unwrap();
-
-                        script.push_str(format!("\n\t{key_str}={}", val).as_str());
-                    }
-                }
-                    
-                // // Get the base type of enum.Enum
-                // let enum_module = pocketpy::py_getmodule(c"enum".as_ptr());
-                // let ok = pocketpy::py_getattr(enum_module, pocketpy::py_name(c"Enum".as_ptr()));
-
-                // if !ok {
-                //     pocketpy::py_newnone(out);
-                //     return;
-                // }
-
-                // // Get enum type
-                // let enum_type = pocketpy::py_typeof(pocketpy::py_retval());
-
-                // // Create a new python object in module.
-                // let new_obj = pocketpy::py_newtype(cstring.new_string(&enm.get_name()), enum_type, module, None);
-            },
         }
     }
 }

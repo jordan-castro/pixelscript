@@ -73,15 +73,20 @@ fn lua_object_bridge(L: *mut lua::lua_State) -> PxsRes<i32> {
         let flags = lua::lua_tointegerx(L, lua_upvalueindex(3), core::ptr::null_mut());
 
         // Check that obj is a table
-        if lua::lua_type(L, obj) != lua::LUA_TTABLE as i32 {
+        if flags as u8 & (ObjectFlags::IsStatic as u8) == 0 && lua::lua_type(L, obj) != lua::LUA_TTABLE as i32 {
             return pxs_error!("self required.");
         }
 
         // Let's setup our callback
         let mut argv = vec![pxs_Runtime::pxs_Lua.into_var()];
 
+        // Track the start_arg position
+        let mut start_arg_pos = 2;
+
         // Check flags
-        if flags as u8 & (ObjectFlags::UsesId as u8) != 0 {
+        if flags as u8 & (ObjectFlags::IsStatic as u8) != 0 {
+            start_arg_pos = 1;
+        } else if flags as u8 & (ObjectFlags::UsesId as u8) != 0 {
             // Get _pxs_ptr
             let ptr_string = create_raw_string!(PXS_PTR_NAME);
             lua::lua_pushstring(L, ptr_string);
@@ -97,7 +102,7 @@ fn lua_object_bridge(L: *mut lua::lua_State) -> PxsRes<i32> {
             lua_pop(L, 1);
         }
 
-        for i in 2..=argc {
+        for i in start_arg_pos..=argc {
             lua::lua_pushvalue(L, i);
             let var = from_lua(i);
             lua_pop(L, 1);

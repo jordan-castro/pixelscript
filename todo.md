@@ -86,8 +86,8 @@ already have their own benchmarks in the own repos. Please look at their documen
 - ~~Cross language support. Calling JS from Python, Lua from JS, Python from JS, etc.~~
 - Add Wren support
 - ~~Remove repl support and binary.~~ (If I plan to do this it will be it's own seperate project.)
-- Add enums
-- Add static methods, variables
+- ~~Add enums~~
+- ~~Add static methods, variables~~
 - external libraries
     - These are optional libraries that need to included one by one. The libraries can be written in C/C++ or Rust.
         - raylib (goingUp)

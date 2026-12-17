@@ -553,6 +553,68 @@ pub extern "C" fn pxs_object_addprop(
     add_callback_to_object(object_borrow, name_borrow, callback, flags);
 }
 
+/// Set the `pxs_PixelObjectT` to act as a enum.
+///
+/// ptr:BORROW
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_object_asenum(ptr: pxs_PixelObjectT) {
+    pxs_debug!("pxs_object_asenum");
+    assert_initiated!();
+
+    if ptr.is_null() {
+        pxs_debug!("ptr is null");
+        return;
+    }
+
+    let object = unsafe { pxs_PixelObject::from_borrow(ptr) };
+    object.set_is_enum();
+}
+
+/// Add a static method to `pxs_PixelObjectT`.
+/// 
+/// This method will NOT provide `self` when calling it.
+/// 
+/// ptr:BORROW
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_object_add_staticfunc(ptr: pxs_PixelObjectT, name: *const c_char, callback: pxs_Func) {
+    pxs_debug!("pxs_object_add_staticfunc");
+    assert_initiated!();
+
+    if ptr.is_null() || name.is_null() {
+        pxs_debug!("ptr or name are null");
+        return;
+    }
+
+    let object_borrow = unsafe { pxs_PixelObject::from_borrow(ptr) };
+    let name_borrow = borrow_string!(name);
+
+    let flags = ObjectFlags::IsStatic as u8;
+    add_callback_to_object(object_borrow, name_borrow, callback, flags);
+}
+
+/// Add static variable to `pxs_PixelObjectT`.
+/// 
+/// If object is set as a enum, this will be as a enum value.
+/// 
+/// ptr:BORROW
+/// variable:TRANSFER
+#[unsafe(no_mangle)]
+pub extern "C" fn pxs_object_add_staticvar(ptr: pxs_PixelObjectT, name: *const c_char, variable: pxs_VarT) {
+    pxs_debug!("pxs_object_add_staticvar");
+    assert_initiated!();
+
+    if ptr.is_null() || name.is_null() || variable.is_null() {
+        pxs_debug!("ptr, name, or variable are null");
+        return;
+    }
+
+    let object_borrow = unsafe { pxs_PixelObject::from_borrow(ptr) };
+    let name_borrow = borrow_string!(name);
+    let variable_own = pxs_Var::from_raw(variable);
+
+    object_borrow.add_static_variable(name_borrow.to_string(), variable_own);
+}
+
 /// Add a object constructor to a module. This is the same as calling `pxs_addfunc`. Only named differently to distinguish
 /// when a function should be treated as a Object or a Function in your code.
 /// It is not required to call this function in order to expose a `pxs_HostObject` to a module. Any functoin that returns a `pxs_HostObject`
@@ -2499,21 +2561,6 @@ pub extern "C" fn pxs_isbyte(var: pxs_VarT) -> bool {
     pxs_varis(var, pxs_VarType::pxs_Byte)
 }
 
-/// Check if variable is `pxs_Enum`.
-///
-/// ```c
-/// bool is = pxs_isenum(pxs_arg(args, 0));
-/// ```
-///
-/// var:BORROW
-#[unsafe(no_mangle)]
-pub extern "C" fn pxs_isenum(var: pxs_VarT) -> bool {
-    pxs_debug!("pxs_isenum");
-    assert_initiated!();
-
-    pxs_varis(var, pxs_VarType::pxs_Enum)
-}
-
 /// Add a module to a specific(s) language(s).
 ///
 /// module:BORROW
@@ -2534,69 +2581,6 @@ pub extern "C" fn pxs_addmod2(module: pxs_ModuleT, language: pxs_Runtime) {
     with_backend!(language, Backend => {
         Backend::add_module(bmodule);
     });
-}
-
-/// Crate a new enum.
-/// 
-/// In js and lua, enums don't exist. In that case a pseudo-enum will be used.
-/// 
-/// ```c
-/// pxs_VarT my_enum = pxs_newenum(pxs_newstring("MyEnum"));
-/// pxs_enumadd(my_enum, pxs_newstring("option_one"), pxs_newint(1));
-/// pxs_enumadd(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
-/// pxs_addvar(module, my_enum);
-/// ```
-/// 
-/// name:TRANSFER
-/// return:OWNED
-#[unsafe(no_mangle)]
-pub extern "C" fn pxs_newenum(name: pxs_VarT) -> pxs_VarT {
-    pxs_debug!("pxs_newenum");
-    assert_initiated!();
-
-    if name.is_null() || !pxs_isstring(name) {
-        return core::ptr::null_mut();
-    }
-
-    let name_var = pxs_Var::from_raw(name);
-    let rname = name_var.get_string().unwrap();
-
-    pxs_Var::new_enum(rname).into_raw()
-}
-
-/// Add a key => value pair to a Enum.
-/// 
-/// Key must be a string.
-/// And value must be either a string or a integer.
-/// 
-/// enm:BORROW
-/// key:TRANSFER
-/// value:TRANSFER
-#[unsafe(no_mangle)]
-pub extern "C" fn pxs_enumadd(enm: pxs_VarT, key: pxs_VarT, value: pxs_VarT) {
-    pxs_debug!("pxs_enumadd");
-    assert_initiated!();
-
-    if enm.is_null() || key.is_null() || value.is_null() {
-        pxs_debug!("enm, key, or value are null");
-        return;
-    }
-
-    let benum_var = borrow_var!(enm);
-    let benum = benum_var.get_enum();
-    if benum.is_none() {
-        pxs_debug!("enm must be of type pxs_Enum");
-        return;
-    }
-    let key = pxs_Var::from_raw(key);
-    let value = pxs_Var::from_raw(value);
-
-    if !key.is_string() {
-        pxs_debug!("Key must be string.");
-        return;
-    }
-
-    benum.unwrap().get_map().add_item(key, value);
 }
 
 // ====================================== Core functions Start =======================================

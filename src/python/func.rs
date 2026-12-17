@@ -36,7 +36,8 @@ pub(super) unsafe fn get_from_obj(obj: pocketpy::py_Ref, key: &str) -> Option<po
         if !ok {
             #[allow(unused)]
             let err = consume_error();
-            pxs_debug!("{err}");
+            pxs_debug!("OK ERROR START {err}");
+            pxs_debug!("OK ERROR END");
             None
         } else {
             Some(pocketpy::py_retval())

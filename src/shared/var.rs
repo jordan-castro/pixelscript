@@ -90,8 +90,6 @@ pub enum pxs_VarType {
     pxs_Map,
     /// Holds 1 byte of memory (u8).
     pxs_Byte,
-    /// Lua (Table), Python (class(Enum)), JS (const Object.Freeze)
-    pxs_Enum
 }
 
 /// A `Object` in pixelscript is wrapped with a potential host_ptr. This allows for non language specific ref counting.
@@ -234,6 +232,23 @@ impl pxs_VarMap {
         res.push_str("}");
 
         res
+    }
+
+    /// Serialize
+    pub fn serialize(&self) -> String {
+        let mut map_str = vec![];
+        for key in self.keys() {
+            let value = self.get_item(key).unwrap();
+
+            if !key.can_serialize() || !value.can_serialize() {
+                continue;
+            }
+
+            map_str.push((key.serialize(), value.serialize()));
+        }
+
+        let res = map_str.iter().map(|p| format!("{}:{}", p.0, p.1)).collect::<Vec<String>>();
+        format!("{{{}}}", res.join(","))
     }
 }
 
@@ -410,81 +425,6 @@ impl pxs_VarList {
 
 impl PtrMagic for pxs_VarList {}
 
-/// Programming languages sometimes have `enums`. Which are very useful constructs for organizing data.
-/// 
-/// Enums are different in each supported language.
-/// 
-/// In Python they are defined as:
-/// ```python
-/// class MyEnum(Enum):
-///     pass
-/// ```
-/// In Lua:
-/// ```lua
-/// local MyEnum = {
-/// 
-/// }
-/// ```
-/// 
-/// In JS:
-/// ```javascript
-/// const MyEnum = Objet.freeze({});
-/// ```
-pub struct pxs_VarEnum {
-    name: String,
-    map: pxs_VarMap
-}
-
-impl pxs_VarEnum {
-    pub fn new(name: String) -> Self {
-        Self {
-            name: name,
-            map: pxs_VarMap::new()
-        }
-    }
-
-    /// Get the enum name.
-    pub fn get_name(&self) -> String {
-        self.name.clone()
-    }
-
-    /// Get the enum hashmap
-    pub fn get_map(&mut self) -> &mut pxs_VarMap {
-        &mut self.map
-    }
-
-    /// Debug
-    pub fn dbg(&self) -> String {
-        let mut res = String::new();
-        res.push_str(format!("Enum {} {{ ", self.name).as_str());
-        res.push_str(&self.map.dbg());
-        res.push_str(" }");
-        res
-
-    }
-
-    /// Shallow copy
-    pub fn shallow_copy(&self) -> Self {
-        let mut new_enum = Self::new(self.name.clone());
-
-        let map = self.map.shallow_copy();
-        new_enum.map = map;
-
-        new_enum
-    }
-
-    /// Clone
-    pub fn clone(&self) -> Self {
-        let mut new_enum = Self::new(self.name.clone());
-
-        let map = self.map.clone();
-        new_enum.map = map;
-
-        new_enum
-    }
-}
-
-impl PtrMagic for pxs_VarEnum {}
 
 /// The Variables actual value union.
 #[repr(C)]
@@ -503,7 +443,6 @@ pub union pxs_VarValue {
     pub factory_val: *mut pxs_FactoryHolder,
     pub map_val: *mut pxs_VarMap,
     pub byte_val: u8,
-    pub enum_val: *mut pxs_VarEnum
 }
 
 #[allow(non_camel_case_types)]
@@ -685,11 +624,6 @@ impl pxs_Var {
         Self::new(pxs_VarType::pxs_Map, pxs_VarValue{map_val: pxs_VarMap::new().into_raw()}, default_deleter)
     }
 
-    /// Create a new Enum var.
-    pub fn new_enum(name: String) -> Self {
-        Self::new(pxs_VarType::pxs_Enum, pxs_VarValue{enum_val: pxs_VarEnum::new(name).into_raw()}, default_deleter)
-    }
-
     /// Get the IDX of the object if Host, i64, u64
     pub fn get_host_idx(&self) -> i32 {
         match self.tag {
@@ -744,15 +678,6 @@ impl pxs_Var {
         }
     }
 
-    /// Get the pxs_VarEnum
-    pub fn get_enum(&self) -> Option<&mut pxs_VarEnum> {
-        if !self.is_enum() {
-            None
-        } else {
-            unsafe { Some(pxs_VarEnum::from_borrow(self.value.enum_val)) }
-        }
-    }
-
     /// Debug struct
     unsafe fn dbg(&self) -> String {
         unsafe {
@@ -781,9 +706,6 @@ impl pxs_Var {
                     self.get_map().unwrap().dbg()
                 },
                 pxs_VarType::pxs_Byte => self.value.byte_val.to_string(),
-                pxs_VarType::pxs_Enum => {
-                    self.get_enum().unwrap().dbg()
-                }
             };
 
             details
@@ -827,8 +749,7 @@ impl pxs_Var {
         is_factory, pxs_VarType::pxs_Factory;
         is_exception, pxs_VarType::pxs_Exception;
         is_map, pxs_VarType::pxs_Map;
-        is_byte, pxs_VarType::pxs_Byte;
-        is_enum, pxs_VarType::pxs_Enum
+        is_byte, pxs_VarType::pxs_Byte
     }
 
     /// Do a shallow copy on this variable.
@@ -892,10 +813,6 @@ impl pxs_Var {
                     Self::new(pxs_VarType::pxs_Map, pxs_VarValue{map_val: map.into_raw()}, default_deleter)
                 },
                 pxs_VarType::pxs_Byte => self.clone(),
-                pxs_VarType::pxs_Enum => {
-                    let new_enum = self.get_enum().unwrap().shallow_copy();
-                    Self::new(pxs_VarType::pxs_Enum, pxs_VarValue{enum_val: new_enum.into_raw()}, default_deleter)
-                }
             }
         }
     }
@@ -982,6 +899,70 @@ impl pxs_Var {
             }
         }
         size
+    }
+
+    /// Serialize the variable. Check if serializable via `can_serialize`
+    pub fn serialize(&self) -> String {
+        match self.tag {
+            pxs_VarType::pxs_Int64 => self.get_i64().unwrap().to_string(),
+            pxs_VarType::pxs_UInt64 => self.get_u64().unwrap().to_string(),
+            pxs_VarType::pxs_String => format!("\"{}\"", self.get_string().unwrap()),
+            pxs_VarType::pxs_Bool => self.get_bool().unwrap().to_string(),
+            pxs_VarType::pxs_Float64 => self.get_f64().unwrap().to_string(),
+            pxs_VarType::pxs_Null => "".to_string(),
+            pxs_VarType::pxs_Object => "".to_string(),
+            pxs_VarType::pxs_HostObject => "".to_string(),
+            pxs_VarType::pxs_List => {
+                let list = self.get_list().unwrap();
+                let mut list_str = vec![];
+                for item in list.vars.iter() {
+                    // let var_str = item.serialize();
+                    if item.can_serialize() {
+                        list_str.push(item.serialize());
+                    }
+                }
+
+                format!("[{}]", list_str.join(","))
+            },
+            pxs_VarType::pxs_Function => "".to_string(),
+            pxs_VarType::pxs_Factory => "".to_string(),
+            pxs_VarType::pxs_Exception => "".to_string(),
+            pxs_VarType::pxs_Map => {
+                self.get_map().unwrap().serialize()
+            },
+            pxs_VarType::pxs_Byte => self.get_byte().unwrap().to_string(),
+        }
+    }
+
+    /// A helpful method to know if the type is serializable.
+    pub fn can_serialize(&self) -> bool {
+        if self.is_i64() || self.is_bool() || self.is_string() || self.is_f64() || self.is_u64() {
+            return true;
+        }
+
+        // Check  for list or map
+        if self.is_list() {
+            let list = self.get_list().unwrap();
+            for item in list.vars.iter() {
+                if !item.can_serialize() {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        if self.is_map() {
+            let map = self.get_map().unwrap();
+
+            for pair in map.map.iter() {
+                if !pair.0.can_serialize() || !pair.1.can_serialize() {
+                    return false;
+                }
+            }
+            return true;
+        }
+
+        false
     }
 }
 
@@ -1116,10 +1097,6 @@ impl Clone for pxs_Var {
                 pxs_VarType::pxs_Byte => {
                     pxs_Var::new_byte(self.value.byte_val)
                 }
-                pxs_VarType::pxs_Enum => {
-                    let enm = self.get_enum().unwrap().clone();
-                    Self::new(pxs_VarType::pxs_Enum, pxs_VarValue{enum_val: enm.into_raw()}, default_deleter)
-                }
             }
         }
     }
@@ -1175,7 +1152,6 @@ impl PartialEq for pxs_Var {
                 (pxs_VarType::pxs_Byte, _) => {
                     false
                 },
-                (_, _) => false
             }
         }
     }

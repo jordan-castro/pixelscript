@@ -11,7 +11,7 @@ use std::sync::Arc;
 use crate::{
     borrow_string, lua::{
         State, engine::Engine, func::{LUA_INDEX_BRIDGE_FUNCTION, LUA_NEWINDEX_BRIDGE_FUNCTION, LUA_OBJECT_BRIDGE_FUNCTION}, lua
-    }, pxs_error, shared::{
+    }, pxs_debug, pxs_error, shared::{
         PXS_PTR_NAME, PxsRes, object::{ObjectFlags, pxs_PixelObject}, utils::create_private_name
     }
 };
@@ -174,18 +174,30 @@ pub(super) fn create_object(
         engine.set_field(mt, &method_name);
     }
 
+    // Add static variables
+    for var in source.static_variables.iter() {
+        let idx = engine.push_pxs(&var.var);
+        if idx.is_ok() {
+            engine.set_field(mt, &var.name);
+        } else {
+            pxs_debug!("{}", idx.unwrap_err().to_string());
+        }
+    }
+
     // Bind __index
     engine.push_string("__index");
     engine.push_integer(LUA_INDEX_BRIDGE_FUNCTION);
     engine.push_function(lua::pxslua_callback, 1);
     engine.raw_set(mt);
 
-    // Bind __newindex
-    engine.push_string("__newindex");
-    engine.push_integer(LUA_NEWINDEX_BRIDGE_FUNCTION);
-    engine.push_function(lua::pxslua_callback, 1);
-    engine.raw_set(mt);
-
+    // if is_enum, dont bind new index
+    if !source.is_enum {
+        // Bind __newindex
+        engine.push_string("__newindex");
+        engine.push_integer(LUA_NEWINDEX_BRIDGE_FUNCTION);
+        engine.push_function(lua::pxslua_callback, 1);
+        engine.raw_set(mt);
+    }
     // Just put it on the top
     engine.push_value(mt);
 

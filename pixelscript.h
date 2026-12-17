@@ -74,10 +74,6 @@ typedef enum pxs_VarType {
    * Holds 1 byte of memory (u8).
    */
   pxs_Byte,
-  /**
-   * Lua (Table), Python (class(Enum)), JS (const Object.Freeze)
-   */
-  pxs_Enum,
 } pxs_VarType;
 
 /**
@@ -442,6 +438,32 @@ void pxs_object_add_reffunc(pxs_PixelObjectT object_ptr, const char *name, pxs_F
 void pxs_object_addprop(pxs_PixelObjectT ptr,
                         const char *name,
                         pxs_Func callback);
+
+/**
+ * Set the `pxs_PixelObjectT` to act as a enum.
+ *
+ * ptr:BORROW
+ */
+void pxs_object_asenum(pxs_PixelObjectT ptr);
+
+/**
+ * Add a static method to `pxs_PixelObjectT`.
+ * 
+ * This method will NOT provide `self` when calling it.
+ * 
+ * ptr:BORROW
+ */
+void pxs_object_add_staticfunc(pxs_PixelObjectT ptr, const char *name, pxs_Func callback);
+
+/**
+ * Add static variable to `pxs_PixelObjectT`.
+ * 
+ * If object is set as a enum, this will be as a enum value.
+ * 
+ * ptr:BORROW
+ * variable:TRANSFER
+ */
+void pxs_object_add_staticvar(pxs_PixelObjectT ptr, const char *name, pxs_VarT variable);
 
 /**
  * Add a object constructor to a module. This is the same as calling `pxs_addfunc`. Only named differently to distinguish
@@ -1290,17 +1312,6 @@ bool pxs_ismap(pxs_VarT var);
 bool pxs_isbyte(pxs_VarT var);
 
 /**
- * Check if variable is `pxs_Enum`.
- *
- * ```c
- * bool is = pxs_isenum(pxs_arg(args, 0));
- * ```
- *
- * var:BORROW
- */
-bool pxs_isenum(pxs_VarT var);
-
-/**
  * Add a module to a specific(s) language(s).
  *
  * module:BORROW
@@ -1308,35 +1319,6 @@ bool pxs_isenum(pxs_VarT var);
  * You must free the `module` using `pxs_freemod`
  */
 void pxs_addmod2(pxs_ModuleT module, enum pxs_Runtime language);
-
-/**
- * Crate a new enum.
- * 
- * In js and lua, enums don't exist. In that case a pseudo-enum will be used.
- * 
- * ```c
- * pxs_VarT my_enum = pxs_newenum(pxs_newstring("MyEnum"));
- * pxs_enumadd(my_enum, pxs_newstring("option_one"), pxs_newint(1));
- * pxs_enumadd(my_enum, pxs_newstring("option_two"), pxs_newstring("dude!"));
- * pxs_addvar(module, my_enum);
- * ```
- * 
- * name:TRANSFER
- * return:OWNED
- */
-pxs_VarT pxs_newenum(pxs_VarT name);
-
-/**
- * Add a key => value pair to a Enum.
- * 
- * Key must be a string.
- * And value must be either a string or a integer.
- * 
- * enm:BORROW
- * key:TRANSFER
- * value:TRANSFER
- */
-void pxs_enumadd(pxs_VarT enm, pxs_VarT key, pxs_VarT value);
 
 /**
  * Encode a `pxs_Var` into a JSON string. Will return a `pxs_Var` of type string.

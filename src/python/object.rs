@@ -11,9 +11,12 @@ use std::sync::Arc;
 use etffi::cstring::CStringSafe;
 
 use crate::{
-    pxs_debug, python::{
-        PXS_CALL_METHOD, add_new_defined_object, eval_py, exec_py, func::get_from_obj, is_object_defined, pocketpy, pocketpy_bridge
-    }, shared::{object::{ObjectFlags, pxs_PixelObject}}
+    pxs_debug,
+    python::{
+        PXS_CALL_METHOD, add_new_defined_object, eval_py, exec_py, func::get_from_obj,
+        is_object_defined, pocketpy, pocketpy_bridge,
+    },
+    shared::object::{ObjectFlags, pxs_PixelObject},
 };
 
 /// Create a object type in the Python Runtime.
@@ -53,7 +56,11 @@ pub(super) fn create_object(idx: i32, source: Arc<pxs_PixelObject>, module_name:
         let func = get_from_obj(module, PXS_CALL_METHOD);
         if func.is_none() {
             // Assign function to module
-            pocketpy::py_bindfunc(module, cstr_safe.new_string(PXS_CALL_METHOD), Some(pocketpy_bridge));
+            pocketpy::py_bindfunc(
+                module,
+                cstr_safe.new_string(PXS_CALL_METHOD),
+                Some(pocketpy_bridge),
+            );
         }
     }
 
@@ -68,17 +75,25 @@ pub(super) fn create_object(idx: i32, source: Arc<pxs_PixelObject>, module_name:
             ""
         };
 
+        // static methods dont use `self`.
+        let mut has_self = true;
         // Check for property
         if method.flags & ObjectFlags::IsProp as u8 != 0 {
             methods_str.push_str("\n    @property");
+        } else if method.flags & ObjectFlags::IsStatic as u8 != 0 {
+            methods_str.push_str("\n    @staticmethod");
+            has_self = false;
         }
+
+        let self1 = if has_self { "self, " } else { "" };
+        let self2 = if has_self { format!("self{},", input) } else {String::new()};
 
         let function_string = format!(
             r#"
-    def {}(self, *args):
-        return {}({}, self{}, *args)
+    def {}({}*args):
+        return {}({}, {} *args)
 "#,
-        method.cbk.name, PXS_CALL_METHOD, method.cbk.idx, input
+            method.cbk.name, self1, PXS_CALL_METHOD, method.cbk.idx, self2
         );
         methods_str.push_str(&function_string);
 
@@ -89,8 +104,23 @@ pub(super) fn create_object(idx: i32, source: Arc<pxs_PixelObject>, module_name:
         }
     }
 
-    let object_string = format!(
-        r#"
+    // Create the static variables string.
+    let mut variable_str = String::new();
+    for static_var in source.static_variables.iter() {
+        if !static_var.var.can_serialize() {
+            continue;
+        }
+        let var = static_var.var.serialize();
+        let name = static_var.name.clone();
+
+        variable_str.push_str(format!("\n\t{name}={var}").as_str());
+    }
+
+    let object_string = if source.is_enum {
+        format!("class {}:\n\tDEFAULT=0{}", source.type_name, variable_str)
+    } else {
+        format!(
+            r#"
 # Bridge for pocketpy
 class _{}:
     def __init__(self, ptr):
@@ -98,9 +128,11 @@ class _{}:
         self._pxs_ptr = ptr
 
 {}
+{}
 "#,
-        object_name, methods_str
-    );
+            object_name, methods_str, variable_str
+        )
+    };
 
     pxs_debug!("{object_string} {module_name}");
 
@@ -117,9 +149,16 @@ class _{}:
     // add it
     add_new_defined_object(&object_name);
 
+    // Creation script
+    let creation_script = if source.is_enum {
+        source.type_name.clone()
+    } else {
+        format!("_{}({})", object_name, idx)
+    };
+
     // Ok but just create it now
     let res = eval_py(
-        format!("_{}({})", object_name, idx).as_str(),
+        creation_script.as_str(),
         format!("<create_{}>", object_name).as_str(),
         &rmodule_name,
     );
