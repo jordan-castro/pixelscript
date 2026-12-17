@@ -108,3 +108,8 @@
 
 ## 0.7.2
 - Added `pxs_cross` cross language support.
+
+## 0.7.3
+- Added enum language support.
+- Added static method support
+- Added static variable support.
