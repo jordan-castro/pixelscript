@@ -109,7 +109,11 @@
 ## 0.7.2
 - Added `pxs_cross` cross language support.
 
-## 0.7.3
+## 0.7.4
 - Added enum language support.
 - Added static method support
 - Added static variable support.
+
+## 0.7.4
+- Added new pxs_pxsjson test. Testing out the JSON functionality specifically.
+- Added new pxs_trycatch test. Ensuring `pxs_Exception` works as expected in try/catch blocks. 

@@ -30,6 +30,7 @@ A list of headaches that I've run into while using this library. Some could be c
     - current module
     - __main__ module
 - When a `pxs_Object` or `pxs_Function` is off the stack and is dropped by pxs. It fails becuase it returns None via `_pxs_register`.
+- `pxs_Exception` is a `BaseException` in python. BaseException does not inherit from Exception, when doing a try/catch, use `except BaseException`.
 
 ## JS (quickjs)
 - PixelScript does not support returning `undefined`. The only way to do it would be to define a function for JS that returns `undefined`. And use that via 

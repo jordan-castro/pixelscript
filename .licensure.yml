@@ -148,4 +148,10 @@ comments:
       type: line
       comment_char: '#'
       trailing_lines: 0
+  
+  - extension: lua
+    commenter:
+      type: line
+      comment_char: '--'
+      trailing_lines: 0
 
